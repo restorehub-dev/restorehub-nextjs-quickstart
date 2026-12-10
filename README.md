@@ -1,6 +1,6 @@
 # Restore Hub Next.js quickstart
 
-[![ci](https://github.com/{{GH_ORG}}/restorehub-nextjs-quickstart/actions/workflows/ci.yml/badge.svg)](https://github.com/{{GH_ORG}}/restorehub-nextjs-quickstart/actions/workflows/ci.yml)
+[![ci](https://github.com/restorehub-dev/restorehub-nextjs-quickstart/actions/workflows/ci.yml/badge.svg)](https://github.com/restorehub-dev/restorehub-nextjs-quickstart/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 "Login with Discord" for a Next.js (App Router) site using the [Restore Hub](https://restorehub.net) widget.
