@@ -3,47 +3,56 @@
 [![ci](https://github.com/restorehub-dev/restorehub-nextjs-quickstart/actions/workflows/ci.yml/badge.svg)](https://github.com/restorehub-dev/restorehub-nextjs-quickstart/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-"Login with Discord" for a Next.js (App Router) site using the [Restore Hub](https://restorehub.net) widget.
+**Login with Restore Hub** for a Next.js (App Router) site, using [Auth.js](https://authjs.dev) (NextAuth v5) with
+Restore Hub as a standard OpenID Connect provider.
 
-1. The browser loads `https://restorehub.net/widget.js` and calls `RestoreHub.init({ serverSlug, onSuccess })` / `RestoreHub.open()`.
-2. `onSuccess` posts only the widget **token** (a JWT) to `POST /api/auth/restorehub`.
-3. That route handler checks it with `POST https://api.restorehub.net/api/v1/widget/verify-token` (no API key needed) and stores the server-verified Discord user in a signed, httpOnly cookie (HMAC-SHA256, `node:crypto`, no extra deps).
-4. `/me` reads the cookie. The `user` object the browser gets is never trusted.
+- Issuer `https://api.restorehub.net/api/oauth2`, discovered from `/.well-known/openid-configuration`
+- Authorization code + PKCE (S256), plus state and nonce checks
+- Confidential (client secret) or public (PKCE only) clients
+- Your OAuth client (`rhc_...`) is bound to one Restore Hub server. Signing in verifies the member on that
+  server. `sub` is their Discord user id.
 
 ## Run
 
+1. In the Restore Hub dashboard, create an OAuth client for your server with the redirect URI
+   `http://localhost:3000/api/auth/callback/restorehub` and the scopes `openid profile email guilds`.
+2. Then:
+
 ```bash
-cp .env.example .env.local   # fill in NEXT_PUBLIC_RESTOREHUB_SERVER_SLUG and SESSION_SECRET
+cp .env.example .env.local   # RESTOREHUB_CLIENT_ID, RESTOREHUB_CLIENT_SECRET (empty for a public client), AUTH_SECRET
 npm install
 npm run dev
 ```
 
-In the Restore Hub dashboard (Server -> Widget), enable the widget and add `http://localhost:3000` to **Allowed origins**.
+Open http://localhost:3000, click **Login with Restore Hub**, and `/me` shows your `sub`, email and guilds.
 
 | Variable | Purpose |
 |---|---|
-| `NEXT_PUBLIC_RESTOREHUB_SERVER_SLUG` | Your server's widget slug |
-| `SESSION_SECRET` | 32+ random chars for signing the session cookie |
-| `RESTOREHUB_API_URL` | Optional API base, defaults to `https://api.restorehub.net/api/v1` |
+| `RESTOREHUB_CLIENT_ID` | OAuth client id (`rhc_...`) |
+| `RESTOREHUB_CLIENT_SECRET` | Client secret. Leave empty for a public PKCE client (`token_endpoint_auth_method: none`) |
+| `AUTH_SECRET` | Auth.js session encryption key (`npx auth secret`) |
+| `RESTOREHUB_ISSUER` | Optional issuer override, for testing |
 
 ## Files
 
-- `app/login-button.tsx`: loads the widget, sends the token to the backend
-- `app/api/auth/restorehub/route.ts`: verify-token + session cookie (`DELETE` signs out)
-- `lib/session.ts`: cookie signing/verification
-- `lib/restorehub.ts`: the verify-token call
+- `lib/restorehub.ts`: the `RestoreHub()` Auth.js provider and a `userinfo()` call
+- `auth.ts`: Auth.js setup. Keeps the access token in the encrypted session so `/me` can fetch guilds
+- `app/api/auth/[...nextauth]/route.ts`: Auth.js routes (`/api/auth/callback/restorehub`, ...)
+- `app/page.tsx`: sign in / sign out
+- `app/me/page.tsx`: `sub`, email, and guilds from `/userinfo`
 
 ## Tests
 
 ```bash
-npm test        # vitest: session signing + route handler with a mocked API
+npm test        # vitest: provider config, profile mapping, userinfo with a mocked API
 npm run build
 ```
 
 ## Notes
 
-- `@restorehub/sdk` is not published to npm yet, so `lib/restorehub.ts` uses plain `fetch`. Swap it for the SDK when it ships.
-- `verify-token` also returns `autoPull` (if auto-pull is on, each sign-in re-adds the member to the target guild). Pass `include: ["guilds"]` to get the user's guild list.
-- API docs: https://restorehub.net/docs, OpenAPI: https://api.restorehub.net/api/v1/openapi.json
+- `guilds` is not in the id_token. It comes from `/userinfo` with the `guilds` scope.
+- Access tokens last 1 hour. Add `offline_access` to the scope to get a refresh token.
+- The Restore Hub widget is deprecated. Use this OIDC flow for new sites.
+- API docs: https://restorehub.net/docs
 
 MIT licensed.
